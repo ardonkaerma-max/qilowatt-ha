@@ -1,0 +1,304 @@
+# UNVERIFIED community example. Not run on a Solis inverter.
+# Qilowatt does not write these registers. This package is yours to edit.
+# Replace every solis_* entity id. See README.md in this folder.
+
+input_number:
+  solis_desired_export_limit:
+    name: Solis desired export limit
+    min: 0
+    max: 30000
+    step: 100
+    unit_of_measurement: W
+    mode: box
+  solis_desired_charge_current:
+    name: Solis desired charge current
+    min: 0
+    max: 100
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  solis_desired_discharge_current:
+    name: Solis desired discharge current
+    min: 0
+    max: 100
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  # ADJUST these three to the inverter rating before enabling the automations.
+  solis_max_charge_current:
+    name: Solis max charge current
+    min: 0
+    max: 100
+    step: 0.1
+    initial: 50
+    unit_of_measurement: A
+    mode: box
+  solis_max_discharge_current:
+    name: Solis max discharge current
+    min: 0
+    max: 100
+    step: 0.1
+    initial: 50
+    unit_of_measurement: A
+    mode: box
+  solis_max_export_w:
+    name: Solis max export
+    min: 0
+    max: 30000
+    step: 100
+    initial: 30000
+    unit_of_measurement: W
+    mode: box
+
+input_select:
+  solis_desired_storage_mode:
+    name: Solis desired storage mode
+    options:
+      - Self-Use
+      - Feed-in Priority
+      - Peak Shaving
+
+input_boolean:
+  solis_desired_grid_charge:
+    name: Solis desired grid charge
+
+automation:
+  - id: solis_qw_mode_to_helpers
+    alias: "Solis QW mode to desired helpers (UNVERIFIED)"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.qw_mode
+          - sensor.qw_powerlimit
+    conditions:
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: sensor.qw_mode
+            state: ["unknown", "unavailable", ""]
+    actions:
+      - variables:
+          mode: "{{ states('sensor.qw_mode') }}"
+          limit: "{{ states('sensor.qw_powerlimit') | float(0) }}"
+          max_charge: "{{ states('input_number.solis_max_charge_current') | float(0) }}"
+          max_discharge: "{{ states('input_number.solis_max_discharge_current') | float(0) }}"
+          max_export: "{{ states('input_number.solis_max_export_w') | float(0) }}"
+      - choose:
+          - conditions: "{{ mode in ['sell', 'frrup'] }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Feed-in Priority
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_charge_current
+                data:
+                  value: 0
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_discharge_current
+                data:
+                  value: "{{ max_discharge }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_export_limit
+                data:
+                  value: "{{ [limit, max_export] | min }}"
+          - conditions: "{{ mode in ['buy', 'frrdown'] }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Self-Use
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_charge_current
+                data:
+                  value: "{{ max_charge }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_discharge_current
+                data:
+                  value: "{{ max_discharge }}"
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_export_limit
+                data:
+                  value: "{{ max_export }}"
+          - conditions: "{{ mode == 'limitexport' }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Self-Use
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_export_limit
+                data:
+                  value: 0
+          - conditions: "{{ mode == 'nobattery' }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Self-Use
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_charge_current
+                data:
+                  value: 0
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_discharge_current
+                data:
+                  value: 0
+          - conditions: "{{ mode == 'savebattery' }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Self-Use
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_discharge_current
+                data:
+                  value: 0
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_export_limit
+                data:
+                  value: "{{ max_export }}"
+          - conditions: "{{ mode == 'pvsell' }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.solis_desired_storage_mode
+                data:
+                  option: Feed-in Priority
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.solis_desired_grid_charge
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.solis_desired_discharge_current
+                data:
+                  value: 0
+        default:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.solis_desired_storage_mode
+            data:
+              option: Self-Use
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.solis_desired_grid_charge
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.solis_desired_charge_current
+            data:
+              value: "{{ max_charge }}"
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.solis_desired_discharge_current
+            data:
+              value: "{{ max_discharge }}"
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.solis_desired_export_limit
+            data:
+              value: "{{ max_export }}"
+
+  - id: solis_desired_state_reconciler
+    alias: "Solis desired state reconciler (UNVERIFIED)"
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        seconds: "/15"
+      - trigger: state
+        entity_id:
+          - input_select.solis_desired_storage_mode
+          - input_boolean.solis_desired_grid_charge
+          - input_number.solis_desired_export_limit
+          - input_number.solis_desired_charge_current
+          - input_number.solis_desired_discharge_current
+    actions:
+      # Entity ids below are placeholders. Confirm each one exists before turning
+      # this automation on. A wrong select option is rejected by Home Assistant;
+      # a wrong number is written to the inverter.
+      - variables:
+          storage_mode: "{{ states('input_select.solis_desired_storage_mode') }}"
+          grid_charge: "{{ is_state('input_boolean.solis_desired_grid_charge', 'on') }}"
+          export_limit: "{{ states('input_number.solis_desired_export_limit') | float(0) }}"
+          charge_current: "{{ states('input_number.solis_desired_charge_current') | float(0) }}"
+          discharge_current: "{{ states('input_number.solis_desired_discharge_current') | float(0) }}"
+      - condition: template
+        value_template: "{{ storage_mode not in ['unknown', 'unavailable', ''] }}"
+      - if:
+          - condition: template
+            value_template: "{{ states('select.solis_storage_mode') != storage_mode }}"
+        then:
+          - action: select.select_option
+            target:
+              entity_id: select.solis_storage_mode
+            data:
+              option: "{{ storage_mode }}"
+      - if:
+          - condition: template
+            value_template: >
+              {{ is_state('switch.solis_allow_grid_to_charge_the_battery', 'on') != grid_charge }}
+        then:
+          - action: "switch.turn_{{ 'on' if grid_charge else 'off' }}"
+            target:
+              entity_id: switch.solis_allow_grid_to_charge_the_battery
+      - if:
+          - condition: template
+            value_template: >
+              {{ (states('number.solis_backflow_power') | float(0)) != export_limit }}
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.solis_backflow_power
+            data:
+              value: "{{ export_limit }}"
+      - if:
+          - condition: template
+            value_template: >
+              {{ (states('number.solis_battery_max_charge_current') | float(0)) != charge_current }}
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.solis_battery_max_charge_current
+            data:
+              value: "{{ charge_current }}"
+      - if:
+          - condition: template
+            value_template: >
+              {{ (states('number.solis_battery_max_discharge_current') | float(0)) != discharge_current }}
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.solis_battery_max_discharge_current
+            data:
+              value: "{{ discharge_current }}"

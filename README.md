@@ -28,6 +28,8 @@ The `qilowatt-ha` integration relies on existing HA integrations to discover and
     -   Via **Huawei Solar**: Requires the [wlcrs/huawei_solar](https://github.com/wlcrs/huawei_solar) integration.
 -   **Victron:**
     -   Via **Victron for QW**: - Requires https://github.com/mnuxx/victron_qw_addon
+-   **Solis:**
+    -   Via **Solis Modbus**: Requires the [Pho3niX90/solis_modbus](https://github.com/Pho3niX90/solis_modbus) integration (domain `solis_modbus`). Written for a three-phase Solis hybrid such as the **S6-EH3P30K-H** with a battery, read over LAN Modbus with the Solis **S2-WL-ST** stick. Qilowatt reads sensors only. Grid power is taken from the meter phases (positive while importing). Battery power uses Battery Power Net, flipped so charging is positive. House load is the single household-load total, reported on phase 1. This mapping has not been checked on a running inverter; confirm the energy-flow bubbles in the Qilowatt UI. Acting on WORKMODE commands is your own automation — an [unverified example](examples/solis-workmode-control/README.md) is included for that.
 
 ---
 

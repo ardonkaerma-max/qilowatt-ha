@@ -4,6 +4,7 @@ from .solarman import SolarmanInverter
 from .solarman_sofar import SolarmanSofarInverter
 from .sofar import SofarInverter
 from .esphome import EspHomeInverter
+from .solis import SolisInverter
 from .victron import VictronInverter
 
 # from .deye_synsynk import SynsynkInverter
@@ -18,6 +19,7 @@ INVERTER_INTEGRATIONS = {
     "Huawei": HuaweiInverter,
     "EspHome": EspHomeInverter,
     "Victron": VictronInverter,
+    "Solis": SolisInverter,
 }
 
 
