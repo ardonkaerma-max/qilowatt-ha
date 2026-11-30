@@ -251,6 +251,12 @@ class QilowattConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         "name": device.name or device_id,
                         "inverter_integration": "Victron",
                     }
+                if domain == "solis_modbus":
+                    # Solis hybrid via Pho3niX90/solis_modbus
+                    inverters[device.id] = {
+                        "name": device.name or "Solis",
+                        "inverter_integration": "Solis",
+                    }
             if (device.name and "Deye" in device.name) and (device.model and "esp32" in device.model):
                 inverters[device.id] = {
                     "name": device.name,
